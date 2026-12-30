@@ -42,6 +42,10 @@ small{color:#8db9c8}
     <button id="hand">START SELFIE HAND TRACKING</button>
     <button id="stop">STOP CAMERA</button>
   </div>
+  <div class="row">
+  <button id="assemble">ASSEMBLE MODEL</button>
+  <button id="disassemble">DISASSEMBLE MODEL</button>
+ </div>
   <div id="hint">Touch-drag to rotate • pinch/scroll with two fingers to zoom • drag with one finger to explore. Import a .glb model for best results. Hand tracking needs camera permission and an HTTPS or localhost page.</div>
 </div>
 <script type="importmap">
@@ -72,6 +76,61 @@ const grid=new THREE.GridHelper(14,28,0x20c7e9,0x145078);grid.position.y=-.02;sc
 const ring=new THREE.Mesh(new THREE.TorusGeometry(2.0,.012,8,100),new THREE.MeshBasicMaterial({color:0x24dfff,transparent:true,opacity:.65}));
 ring.rotation.x=Math.PI/2;ring.position.y=.01;scene.add(ring);
 let active=null;
+let starkParts=[];
+let starkAnimating=false;
+
+function moveParts(assemble){
+  if(!active || starkAnimating) return;
+
+  starkParts=[];
+  active.traverse(obj=>{
+    if(obj.isMesh){
+      if(!obj.userData.starkHome){
+        obj.userData.starkHome=obj.position.clone();
+      }
+      const home=obj.userData.starkHome;
+      const direction=new THREE.Vector3(
+        home.x+0.01, home.y+0.01, home.z+0.01
+      ).normalize();
+
+      starkParts.push({
+        obj,
+        from:obj.position.clone(),
+        to:assemble ? home.clone() :
+          home.clone().add(direction.multiplyScalar(0.7))
+      });
+    }
+  });
+
+  if(!starkParts.length) return;
+
+  starkAnimating=true;
+  const start=performance.now();
+
+  function animateParts(now){
+    const t=Math.min((now-start)/900,1);
+    const smooth=t*t*(3-2*t);
+
+    starkParts.forEach(p=>{
+      p.obj.position.lerpVectors(p.from,p.to,smooth);
+    });
+
+    if(t<1) requestAnimationFrame(animateParts);
+    else starkAnimating=false;
+  }
+
+  requestAnimationFrame(animateParts);
+}
+
+document.getElementById('assemble').onclick=()=>{
+  moveParts(true);
+  toast('ASSEMBLING MODEL');
+};
+
+document.getElementById('disassemble').onclick=()=>{
+  moveParts(false);
+  toast('DISASSEMBLING MODEL');
+};
 function toast(s){const t=document.getElementById('toast');t.textContent=s;t.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.style.display='none',2800)}
 function setStatus(s){document.getElementById('status').textContent=s}
 function addDemo(){
